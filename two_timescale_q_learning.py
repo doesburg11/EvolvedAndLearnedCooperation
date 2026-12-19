@@ -130,6 +130,7 @@ def run_simulation(
 
     history = {
         "mean_cooperation": [],
+        "play_cooperation": [],
         "mean_payoff": [],
         "mean_exploration_rate": [],
         "mean_learning_rate": [],
@@ -140,6 +141,8 @@ def run_simulation(
     # Run generations
     for generation in range(params.num_generations):
         # Lifetime interactions
+        coop_acts = 0
+        total_acts = 0
         for round_idx in range(params.lifetime_rounds):
             round_events: list[tuple[int, int, int, int]] = []
             for i in range(params.num_agents):
@@ -147,18 +150,25 @@ def run_simulation(
                     # Both directions of interaction
                     act_i, act_j = _interact_pair(agents, i, j, params, rng)
                     round_events.append((i, j, act_i, act_j))
+                    coop_acts += (act_i == COOPERATE) + (act_j == COOPERATE)
+                    total_acts += 2
             if round_callback is not None:
                 round_callback(generation, round_idx, round_events)
 
-        # Record statistics
+        # Record statistics: share of COOPERATE actions in a post-lifetime
+        # sample over all (agent, neighbour) pairs. COOPERATE is coded 0, so
+        # the comparison is needed (averaging the codes gives the defect share).
         cooperation = np.mean(
             [
-                agents[i].select_action(j, rng)
+                agents[i].select_action(j, rng) == COOPERATE
                 for i in range(params.num_agents)
                 for j in neighbors[i]
             ]
         )
         history["mean_cooperation"].append(cooperation)
+        # Share of COOPERATE actions actually played during the lifetime
+        # (uses no random draws, so the run itself is unchanged).
+        history["play_cooperation"].append(coop_acts / total_acts)
         if generation_callback is not None:
             generation_callback(generation, float(cooperation))
         history["mean_payoff"].append(
@@ -236,14 +246,13 @@ def _interact_pair(
     action_i = agent_i.select_action(j, rng)
     action_j = agent_j.select_action(i, rng)
 
-    # Full reward: what i paid + what i received from j
+    # Donation game: each agent's reward is what it paid plus what it
+    # received from the other. Each payoff is credited once, below.
     reward_i = 0.0
     if action_i == COOPERATE:
         reward_i -= params.cost
-        agent_j.payoff += params.benefit
     if action_j == COOPERATE:
         reward_i += params.benefit
-        agent_j.payoff -= params.cost
 
     reward_j = 0.0
     if action_j == COOPERATE:
@@ -276,11 +285,22 @@ def plot_history(
 ) -> None:
     """Plot cooperation and traits over time."""
     fig1 = plt.figure(figsize=(10, 6))
-    plt.plot(history["mean_cooperation"], linewidth=2)
+    plt.plot(
+        history["play_cooperation"],
+        label="During play (share of acts)",
+        linewidth=2,
+    )
+    plt.plot(
+        history["mean_cooperation"],
+        label="Post-lifetime sample",
+        linewidth=1.5,
+        alpha=0.7,
+    )
     plt.ylim(-0.02, 1.02)
     plt.xlabel("Generation", fontsize=12)
-    plt.ylabel("Mean cooperation", fontsize=12)
+    plt.ylabel("Share of cooperative actions", fontsize=12)
     plt.title(title, fontsize=14)
+    plt.legend(fontsize=11)
     plt.grid(alpha=0.3)
     plt.tight_layout()
     if save_prefix:
@@ -321,7 +341,10 @@ def summarize(history: dict[str, list[float]], label: str) -> None:
     """Print final statistics."""
     print(f"\n{label}")
     print("-" * len(label))
-    print(f"Final cooperation:       {history['mean_cooperation'][-1]:.3f}")
+    print(f"Final cooperation:       {history['mean_cooperation'][-1]:.3f}"
+          "  (post-lifetime sample)")
+    print(f"Final play cooperation:  {history['play_cooperation'][-1]:.3f}"
+          "  (share of acts during the lifetime)")
     print(f"Final payoff:            {history['mean_payoff'][-1]:.3f}")
     print(
         f"Final exploration rate:  {history['mean_exploration_rate'][-1]:.3f}"

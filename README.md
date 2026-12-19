@@ -422,19 +422,37 @@ initial_q_bias     # starting optimism/pessimism about unknown partners
 
 ### Q-Learning results
 
-These results use the corrected model where:
+These results use the model where:
 - Actions are chosen **simultaneously** (both agents decide before seeing the other's move)
-- Rewards include **both cost paid and benefit received** in the same round
-- `next_max_q` is the agent's current best Q-value for the **same partner**, so the discount factor genuinely bootstraps the long-term value of the relationship
+- Each agent's reward is the cost it paid plus the benefit it received, **credited once**
+- `next_max_q` is the agent's current best Q-value for the **same partner**, so the discount factor bootstraps the long-term value of the relationship
+
+> **Correction (2026-12-19).** Earlier versions of this script had two bugs. The logged "cooperation" averaged the
+> action codes, and since `COOPERATE = 0` it was really the share of defections. The partner's benefit and cost were
+> also added to its payoff twice per game. Both are fixed (`tests/test_q_learning.py`), and because selection acts on
+> payoff, the whole run changed. The earlier numbers (cooperation 0.445 and 0.560, payoff 8.15 and 611.35) and the
+> conclusions drawn from them are withdrawn.
+
+Seed 42 (the script's default):
 
 | Metric | One-shot | Repeated |
 |---|---|---|
-| Final cooperation | 0.445 | 0.560 |
-| Final payoff | 8.150 | 611.350 |
-| Final exploration rate | 0.581 | 0.109 |
-| Final learning rate | 0.353 | 0.180 |
-| Final discount factor | 0.621 | 0.360 |
-| Final initial Q-bias | −0.509 | 0.889 |
+| Cooperation during play (share of acts in the last lifetime) | 0.623 | 0.630 |
+| Cooperation, post-lifetime sample (one action per agent and neighbour) | 0.505 | 0.480 |
+| Final payoff | 4.980 | 403.120 |
+| Final exploration rate | 0.611 | 0.091 |
+| Final learning rate | 0.359 | 0.209 |
+| Final discount factor | 0.531 | 0.469 |
+| Final initial Q-bias | −0.439 | 0.729 |
+
+Each agent plays both ring neighbours in both directions every round, so it acts about 4 times per round (Model 1:
+about 2). Each cooperative act adds b − c = 2 to the population's total payoff, so 403 per agent over 80 rounds is
+1.26 per act, i.e. about 63% cooperation.
+
+Across seeds 1-10 (run outside the script, descriptive only), cooperation during play averaged 0.581 one-shot and
+0.616 repeated, higher with repetition in 7 of 10 seeds. The observed mean difference was small in these ten seeds.
+The one-shot case is not strictly one-shot: each pair meets twice per round (once in each direction), and the
+Q-values for that partner are updated in between.
 
 ---
 
@@ -442,22 +460,22 @@ These results use the corrected model where:
 
 | Aspect | Trust learning | Q-learning |
 |---|---|---|
-| One-shot cooperation | 0.000 | 0.445 |
-| Repeated cooperation | 0.979 | 0.560 |
-| One-shot payoff | 0.000 | 8.150 |
-| Repeated payoff | 313.300 | 611.350 |
+| One-shot cooperation during play | 0.000 | 0.623 |
+| Repeated cooperation during play | 0.979 | 0.630 |
+| Repeated payoff per act | 1.96 | 1.26 |
+| Acts per agent per round | about 2 | about 4 |
 | Learning mechanism | Partner-specific trust updates | Action-value (Q) learning |
 | Action selection | Deterministic threshold | Epsilon-greedy exploration |
 | Future consideration | None | Yes (discount factor) |
-| Actions simultaneous? | No — agent i decides before j observes i's current-round choice | Yes — both agents decide before seeing the other's move |
+| Actions simultaneous? | Yes — both decisions are computed before either is applied (corrected 2026-12-19; an earlier version said No) | Yes — both agents decide before seeing the other's move |
 
-**Key insight:** With proper Q-learning, repeated-interaction payoff rises to **611** — nearly double the trust-learning model's 313. This is because Q-learning agents discount the *long-term value of the cooperative relationship*, not just a single round, making cooperation even more individually rational over time.
+In repeated play, on one seed each, trust learning cooperated more (0.98 against 0.63 of acts) and earned more per act
+(1.96 against 1.26). Total payoffs (313 and 403) are not comparable, because Q-learning agents play about twice as many
+games. There is no trade-off in these runs in which Q-learning earns more by cooperating less; that earlier reading
+rested on the two bugs above. One plausible reason Q-learning cooperates less is that exploration stays above zero
+(ε ≈ 0.09 here) and each exploratory act is a coin flip; this was not tested.
 
-However, repeated-interaction cooperation rate is lower (0.56 vs 0.98). Q-learning agents maintain higher exploration (`ε = 0.11`) even late in evolution, occasionally defecting to probe partners. The trust-learning model converges to near-universal cooperation because its deterministic threshold eventually locks in high `responsiveness`.
-
-The trade-off: **trust learning maximises cooperation rate; Q-learning maximises payoff** by retaining some exploration and leveraging future relationship value more explicitly.
-
-> **What this means strategically and for human psychology:** See [Appendix: Strategic and psychological interpretation](#appendix-strategic-and-psychological-interpretation) for a deeper analysis of why Q-learning agents earn more while cooperating less, and what this implies about the human social mind.
+> **Interpretation:** see [Appendix: Strategic and psychological interpretation](#appendix-strategic-and-psychological-interpretation); its earlier argument for a cooperation-versus-payoff trade-off is withdrawn (2026-12-19).
 
 ### Q-Learning one-shot interaction
 
@@ -528,7 +546,7 @@ Together they form a coherent social-cognitive system: *assess strangers by repu
 
 ### What the extended results tell us
 
-**Cooperation rate is lower than in the basic Q-learning model (0.38 vs 0.56).** This is not a failure of the model — it is a meaningful result. The rejection threshold evolves to be quite lenient (−0.69), meaning agents rarely exclude partners. But when they do, excluded agents lose reputation, which compounds. The resulting equilibrium is *conditional cooperation with active monitoring*, not unconditional cooperation.
+**The 0.38 is a post-lifetime sample over all neighbour pairs, including pairs that would refuse to play.** Model 2 takes the same kind of sample (0.480 in repeated play, corrected code), so the two can be compared as such samples, with that caveat; neither measures cooperation in games actually played. The rejection threshold evolved lenient (−0.69), yet in a rerun about 45% of games in the final generation were refused (fact check of 2026-12-19, not saved in this repo).
 
 **Forgiveness evolves to be high (0.76) in the repeated case.** Agents that recover quickly from betrayals maintain more cooperative relationships over time. This matches the human pattern: we forgive persistent partners faster than strangers, because the long-term value of the relationship outweighs the cost of a single defection.
 
@@ -540,13 +558,15 @@ Together they form a coherent social-cognitive system: *assess strangers by repu
 
 | Metric | Trust learning | Q-learning | Extended |
 |---|---|---|---|
-| Repeated cooperation | 0.979 | 0.560 | 0.380 |
-| Repeated payoff | 313.300 | 611.350 | 288.120 |
+| Repeated cooperation | 0.979 (acts during play) | 0.630 (acts during play) | 0.380 (post-lifetime sample incl. refused pairs) |
+| Repeated payoff | 313.300 (about 2 acts per round) | 403.120 (about 4 acts per round) | 288.120 (about 4 acts per round, refused games pay 0) |
 | Mechanism | Trust update | Action values | Action values + reputation + exclusion + forgiveness |
-| Exploitable? | Yes (unconditional) | Somewhat | No (partner choice) |
+| Exploitable? | Yes (unconditional) | Somewhat | Refusal possible (partner choice) |
 | Stranger cooperation | No (no reputation) | Via Q-bias | Yes (reputation weight) |
 
-The extended model sacrifices some payoff compared to basic Q-learning because partner rejection has a *cost* — rejected interactions yield zero for both parties. But it gains robustness: defectors are excluded before they can extract many benefits.
+Q-learning and the extended model schedule the same number of encounters and count payoffs the same way, so their
+payoffs per lifetime compare: on one seed each, the extended model earned less (288 against 403). One plausible reason is that refused
+games pay nothing; whether exclusion protects against defectors was not tested.
 
 ### Extended model — one-shot interaction
 
@@ -787,9 +807,9 @@ Humans didn't evolve a fixed "cooperation module." Instead, we evolved **context
    - This is also adaptive—don't trust someone you'll never see again
 
 3. **Q-learning variant shows we're flexible explorers too**
-   - We can try cautious cooperation with new partners (exploration rate 0.45 in one-shot)
+   - We can try cautious cooperation with new partners (exploration rate about 0.6 in one-shot)
    - We learn action values, not just trust
-   - We balance present gains against future relationships (discount factor ~0.44)
+   - We balance present gains against future relationships (discount factor about 0.5)
    - This explains why humans can build new trust in novel situations
 
 **Implications for modern human societies:**
@@ -942,19 +962,13 @@ Groups do not reproduce or die as units. Group selection is not implemented in a
 
 ## Appendix: Strategic and psychological interpretation
 
-### What the Model 1 vs Model 2 trade-off means
+### What the Model 1 vs Model 2 comparison means
 
-**Trust-learning agents become unconditional cooperators.**
-Once evolution locks in high `responsiveness` and `trust_prior`, they cooperate with nearly everyone, nearly all the time. This is collectively efficient but individually exploitable — a defector who enters the population gets free benefits.
-
-**Q-learning agents stay strategically selective.**
-They never fully stop exploring (ε stays ~0.11). They occasionally defect — not randomly, but informationally: probing whether a partner is still worth cooperating with. Because `γ > 0`, they also know that a good cooperative relationship has compounding future value, so they actively protect it.
-
-**The result:** Q-learning agents cooperate less often but earn more per round because they:
-
-1. Detect and punish defectors faster
-2. Value long-term cooperative relationships more accurately
-3. Don't blindly cooperate with everyone
+*Revised 2026-12-19.* An earlier version of this appendix argued that Q-learning agents cooperate less but earn more,
+because they probe partners and value long-term relationships. That reading rested on two bugs in the Q-learning
+script (see [Q-Learning results](#q-learning-results)). In the corrected runs, trust-learning agents cooperated more
+and earned more per act than Q-learning agents in repeated play (one seed each). Nothing in these runs measures how
+fast defectors are detected or punished, and exploration is a uniform random action, not targeted probing.
 
 ### Implications for human psychology
 
@@ -965,14 +979,10 @@ Humans are probably closer to the Q-learning model than the trust model. We:
 - Strongly discount the future in unstable environments (war, poverty) and cooperate more when the future feels secure and long
 - Respond to betrayal with anger rather than just disappointment — because betrayal destroys future relationship value, not just a single round
 
-The high payoff of the Q-learning model reflects an evolutionary logic:
+The ideas in this section are a reading, not a result of these models. The corrected runs do not show that
+selective, future-oriented cooperation earns more than near-unconditional cooperation; on one seed it earned less.
 
-```text
-Strategic, selective cooperation with future-orientation
-outperforms both pure defection and unconditional cooperation.
-```
-
-That middle ground — *trust but verify, cooperate but don't be naive* — is likely what natural selection actually built into the human social mind.
+Whether that middle ground — *trust but verify, cooperate but don't be naive* — is what natural selection built into the human social mind is not tested here.
 
 ---
 
