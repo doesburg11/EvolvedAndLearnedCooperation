@@ -328,7 +328,7 @@ selection: reproductive success
 
 ### Simulation results
 
-The results below come from a single run with default parameters (120 generations, 100 agents, ring topology, `benefit=3.0`, `cost=1.0`).
+The results below come from a single run with default parameters (120 generations, 120 agents, ring topology, `benefit=3.0`, `cost=1.0`).
 
 #### Final statistics
 
@@ -358,7 +358,7 @@ Evolution responds by driving `trust_prior` negative (−0.86): selection favors
 
 #### Repeated interaction
 
-With 80 rounds per generation, cooperation stabilizes near full (~98%).
+With 80 rounds per generation, cooperation reaches about 98% within about 10 generations, crashes between about generations 29 and 52 (minimum 0.02 at generation 48), and then stays between 0.90 and 0.99 (one seed; corrected 2026-12-19).
 
 **The trait trajectories explain the mechanism:**
 
@@ -366,7 +366,7 @@ With 80 rounds per generation, cooperation stabilizes near full (~98%).
 - `responsiveness` rises strongly to ~2.46 — agents who amplify what they have learned become sharply conditional: they strongly reward cooperators and punish defectors, reinforcing the reciprocal equilibrium.
 - `learning_rate` stays low (~0.19) in both scenarios — fast forgetting is not favored because stable trust relationships are valuable.
 
-The dip around generation 45–55 is a classic invasion event: a defector lineage briefly spreads, trust collapses, and cooperation crashes. The population recovers because reciprocators with high `responsiveness` re-establish cooperation faster than defectors can spread.
+One reading of the crash between about generations 29 and 52 is an invasion event: a defector lineage briefly spreads, trust collapses, and cooperation crashes, then reciprocators with high `responsiveness` re-establish cooperation. This reading was not tested (no lineage tracking).
 
 <p align="center"><img src="output/repeated_cooperation.png" width="50%" alt="Repeated interaction cooperation"/></p>
 
@@ -552,7 +552,7 @@ Together they form a coherent social-cognitive system: *assess strangers by repu
 
 **Reputation weight evolves to be modest (0.38).** Agents use public reputation as a weak prior for unknowns, but rely more on personal Q-learning history once they have direct experience. This mirrors how humans use social proof: it matters most when we have *no* personal experience with someone.
 
-**Initial Q-bias goes negative (−0.52) in repeated play.** Agents start slightly pessimistic about new partners, but rely on their evolved `reputation_weight` to shift that prior upward for well-reputed strangers. This is *calibrated suspicion* — not naive trust, not paranoid rejection.
+**Initial Q-bias goes negative (−0.52) in repeated play.** In the code, `initial_q_bias` and `reputation_weight × reputation` are added to *both* action values of an untried partner, so neither changes which action is chosen first (ties go to cooperating); reputation acts at a first meeting only through the rejection threshold. Reading this as *calibrated suspicion* is therefore not supported (corrected 2026-12-19).
 
 ### Three-model comparison
 
@@ -770,7 +770,7 @@ Without repeated contact with the same partners, agents cannot build the persona
 
 **Q-learning is robust at intermediate stranger fractions (peak 268 at 75%),** but drops back at 100%. Q-learning agents exploit the discount factor well when they meet a mix of regulars and strangers, but in a fully random environment they can't build partner-specific Q-histories either.
 
-**The extended model is the only one that holds payoff above 240 at 100% strangers.** Reputation provides an effective prior for unknown partners — agents cooperate with well-reputed strangers and exclude poorly-reputed ones *before* any personal interaction. Partner choice is actionable *because* reputation travels ahead of the agent. This is exactly the mechanism that allows humans to trade with, lend to, and cooperate with people they have never met.
+**The extended model is the only one that holds payoff above 240 at 100% strangers.** Reputation can act before any personal interaction only through refusal: agents can exclude poorly-reputed strangers (the reputation term shifts both action values equally, so it does not by itself make agents cooperate with well-reputed ones; corrected 2026-12-19). No run removes reputation, so its role was not isolated (one seed per setting). Partner choice is actionable *because* reputation travels ahead of the agent. One reading, not tested here, is that this resembles how humans trade with, lend to, and cooperate with people they have never met.
 
 **The crossover point is between 50% and 75% stranger encounters.** Below that, trust learning (with its simpler mechanism) can win because personal history is sufficient. Above that, the extended model's social infrastructure becomes indispensable.
 
