@@ -533,7 +533,9 @@ Together they form a coherent social-cognitive system: *assess strangers by repu
 
 | Metric | One-shot | Repeated |
 |---|---|---|
-| Final cooperation | 0.450 | 0.380 |
+| Final cooperation (post-lifetime sample, incl. refused pairs) | 0.450 | 0.380 |
+| Final cooperation in games played (share of acts) | 0.548 | 0.817 |
+| Final share of neighbour games refused | 0.065 | 0.449 |
 | Final payoff | 4.100 | 288.120 |
 | Final exploration rate | 0.717 | 0.073 |
 | Final learning rate | 0.353 | 0.514 |
@@ -546,7 +548,7 @@ Together they form a coherent social-cognitive system: *assess strangers by repu
 
 ### What the extended results tell us
 
-**The 0.38 is a post-lifetime sample over all neighbour pairs, including pairs that would refuse to play.** Model 2 takes the same kind of sample (0.480 in repeated play, corrected code), so the two can be compared as such samples, with that caveat; neither measures cooperation in games actually played. The rejection threshold evolved lenient (−0.69), yet in a rerun about 45% of games in the final generation were refused (fact check of 2026-12-19, not saved in this repo).
+**The 0.38 is a post-lifetime sample over all neighbour pairs, including pairs that would refuse to play.** Model 2 takes the same kind of sample (0.480 in repeated play, corrected code), so the two can be compared as such samples, with that caveat; it does not measure cooperation in games actually played. Since 2026-12-20 the script also counts, during play and without extra random draws, the share of cooperative acts in games actually played (0.817 repeated, 0.548 one-shot, final generation) and the share of scheduled neighbour games refused (0.449 repeated, 0.065 one-shot); `output/ext_history.json` holds both per generation. So in repeated play about 45% of games are refused, although the rejection threshold evolved lenient (−0.69), and in the games that are played, 82% of acts are cooperative. These match the fact-check rerun of 2026-12-19. Model 2's in-play share (0.630) counts all scheduled games, since Model 2 has no refusal, so the two in-play shares are not directly comparable.
 
 **Forgiveness evolves to be high (0.76) in the repeated case.** Agents that recover quickly from betrayals maintain more cooperative relationships over time. This matches the human pattern: we forgive persistent partners faster than strangers, because the long-term value of the relationship outweighs the cost of a single defection.
 
@@ -558,11 +560,11 @@ Together they form a coherent social-cognitive system: *assess strangers by repu
 
 | Metric | Trust learning | Q-learning | Extended |
 |---|---|---|---|
-| Repeated cooperation | 0.979 (acts during play) | 0.630 (acts during play) | 0.380 (post-lifetime sample incl. refused pairs) |
+| Repeated cooperation | 0.979 (acts during play) | 0.630 (acts during play) | 0.817 of acts in the games played, with 45% of games refused (post-lifetime sample incl. refused pairs: 0.380) |
 | Repeated payoff | 313.300 (about 2 acts per round) | 403.120 (about 4 acts per round) | 288.120 (about 4 acts per round, refused games pay 0) |
 | Mechanism | Trust update | Action values | Action values + reputation + exclusion + forgiveness |
 | Exploitable? | Yes (unconditional) | Somewhat | Refusal possible (partner choice) |
-| Stranger cooperation | No (no reputation) | Via Q-bias | Yes (reputation weight) |
+| Stranger cooperation | No (no reputation) | No effect on a first move (Q-bias shifts both action values equally) | Refusal by reputation only (reputation shifts both action values equally) |
 
 Q-learning and the extended model schedule the same number of encounters and count payoffs the same way, so their
 payoffs per lifetime compare: on one seed each, the extended model earned less (288 against 403). One plausible reason is that refused

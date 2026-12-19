@@ -33,6 +33,7 @@ reputation_weight   how much public reputation shifts the Q-prior
 """
 
 import argparse
+import json
 import dataclasses
 import numpy as np
 import matplotlib.pyplot as plt
@@ -288,10 +289,19 @@ def run_simulation(
         "mean_forgiveness_rate": [],
         "mean_reputation_weight": [],
         "mean_reputation": [],
+        # Counted during play (no extra rng draws): share of scheduled
+        # neighbour games refused, and share of cooperative acts in the
+        # games actually played, in each generation.
+        "refused_share": [],
+        "play_cooperation": [],
     }
 
     for _generation in range(num_generations):
         _init_reputation(num_agents)
+        games = 0
+        refused = 0
+        coop_acts = 0
+        played_acts = 0
 
         for round_idx in range(lifetime_rounds):
             round_events: list[tuple[int, int, int, int]] = []
@@ -300,8 +310,15 @@ def run_simulation(
                     act_i, act_j = _interact_pair(
                         agents, i, j, benefit, cost, rng
                     )
+                    games += 1
                     if act_i is not None and act_j is not None:
                         round_events.append((i, j, act_i, act_j))
+                        played_acts += 2
+                        coop_acts += int(act_i == COOPERATE) + int(
+                            act_j == COOPERATE
+                        )
+                    else:
+                        refused += 1
             if round_callback is not None:
                 round_callback(_generation, round_idx, round_events)
 
@@ -313,6 +330,10 @@ def run_simulation(
         ]
         history["mean_cooperation"].append(
             float(np.mean([a == COOPERATE for a in coop_actions]))
+        )
+        history["refused_share"].append(refused / games if games else 0.0)
+        history["play_cooperation"].append(
+            coop_acts / played_acts if played_acts else float("nan")
         )
         if generation_callback is not None:
             generation_callback(_generation, history["mean_cooperation"][-1])
@@ -386,6 +407,17 @@ def summarize(history: dict[str, list[float]], label: str) -> None:
     print("-" * len(label))
     print(
         f"Final cooperation:          {history['mean_cooperation'][-1]:.3f}"
+        "  (post-lifetime sample, incl. refused pairs)"
+    )
+    print(
+        "Final cooperation in play:  "
+        f"{history['play_cooperation'][-1]:.3f}"
+        "  (share of acts in games actually played)"
+    )
+    print(
+        "Final refused share:        "
+        f"{history['refused_share'][-1]:.3f}"
+        "  (share of scheduled neighbour games refused)"
     )
     print(f"Final payoff:               {history['mean_payoff'][-1]:.3f}")
     print(
@@ -428,7 +460,22 @@ def plot_history(
     save_prefix: str | None = None,
 ) -> None:
     fig1 = plt.figure(figsize=(10, 6))
-    plt.plot(history["mean_cooperation"], linewidth=2, label="Cooperation")
+    plt.plot(
+        history["mean_cooperation"],
+        linewidth=2,
+        label="Cooperation (post-lifetime sample, incl. refused pairs)",
+    )
+    plt.plot(
+        history["play_cooperation"],
+        linewidth=2,
+        label="Cooperation in games played",
+    )
+    plt.plot(
+        history["refused_share"],
+        linewidth=2,
+        linestyle=":",
+        label="Share of games refused",
+    )
     plt.plot(
         history["mean_reputation"],
         linewidth=2,
@@ -549,6 +596,14 @@ if __name__ == "__main__":
         round_callback=rep_viewer.update_encounter_round if rep_viewer else None,
     )
     summarize(repeated, "Repeated interaction (extended model)")
+
+    with open("output/ext_history.json", "w") as f:
+        def _jsonable(h):  # NaN (no game played) -> null
+            return {k: [None if v != v else v for v in vals]
+                    for k, vals in h.items()}
+        json.dump({"one_shot": _jsonable(one_shot),
+                   "repeated": _jsonable(repeated)}, f, indent=1)
+        f.write("\n")
 
     plot_history(
         one_shot,
