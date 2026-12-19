@@ -4,7 +4,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 from dataclasses import dataclass
 
-from live_viewer import SimulationViewer
+from live_viewer import COOPERATE, SimulationViewer
+
+DEFECT = 1  # viewer convention: COOPERATE = 0, DEFECT = 1
 
 
 @dataclass
@@ -262,7 +264,13 @@ def run_simulation(
                 )
                 cooperative_actions += coop_count
                 total_actions += 2
-                round_events.append((i, j, int(coop_i), int(coop_j)))
+                # Viewer convention: COOPERATE = 0, DEFECT = 1.
+                round_events.append((
+                    i,
+                    j,
+                    COOPERATE if coop_i else DEFECT,
+                    COOPERATE if coop_j else DEFECT,
+                ))
 
             if round_callback is not None:
                 round_callback(generation, round_idx, round_events)
