@@ -482,11 +482,12 @@ def plot_history(
         linestyle="--",
         label="Mean reputation",
     )
-    plt.ylim(-0.1, 1.1)
+    plt.axhline(0.0, color="grey", linewidth=0.8)
+    plt.ylim(-1.05, 1.05)  # mean reputation ranges from -1 to 1
     plt.xlabel("Generation", fontsize=12)
-    plt.ylabel("Value", fontsize=12)
+    plt.ylabel("Share (reputation: -1 to 1)", fontsize=12)
     plt.title(title, fontsize=14)
-    plt.legend(fontsize=11)
+    plt.legend(fontsize=10, loc="lower right")
     plt.grid(alpha=0.3)
     plt.tight_layout()
     if save_prefix:
